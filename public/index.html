@@ -1,69 +1,102 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PC Screen Relay</title>
-<link rel="stylesheet" href="/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080d18">
+  <title>PC Screen Relay | ZH Sistemas</title>
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<main>
-<header>
-<div class="logo">⇄</div>
-<div>
-<h1>PC Screen Relay</h1>
-<p>Espelhamento de tela entre computadores</p>
-</div>
-</header>
+  <div class="background-glow"></div>
 
-<section class="panel">
-<label for="role">Este computador será</label>
-<select id="role">
-<option value="sender">PC 1 — Enviar minha tela</option>
-<option value="viewer">PC 2 — Receber a tela</option>
-</select>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">ZH</div>
+        <div>
+          <h1>ZH <span>Sistemas</span></h1>
+          <p>TECNOLOGIA E CONECTIVIDADE</p>
+        </div>
+      </div>
+      <div class="online"><span></span> SISTEMA ONLINE</div>
+    </header>
 
-<label for="room">Código da sala</label>
-<div class="row">
-<input id="room" maxlength="12" placeholder="Ex.: LIVE2026">
-<button id="random" class="secondary">Gerar</button>
-</div>
+    <section class="hero">
+      <div class="eyebrow">TRANSMISSÃO REMOTA</div>
+      <h2>PC Screen <span>Relay</span></h2>
+      <p>Compartilhe sua tela em tempo real, de qualquer lugar.</p>
+      <div class="byline">POWERED BY <strong>ZH SISTEMAS</strong></div>
+    </section>
 
-<details>
-<summary>Configuração avançada (TURN)</summary>
-<p class="hint">Configure um servidor TURN para conexões entre redes diferentes.</p>
-<label for="turnUrl">TURN URL</label>
-<input id="turnUrl" placeholder="turn:seu-servidor:3478">
-<label for="turnUser">Usuário TURN</label>
-<input id="turnUser">
-<label for="turnPass">Senha TURN</label>
-<input id="turnPass" type="password">
-</details>
+    <section class="panel" id="receiverPanel">
+      <div class="panel-heading">
+        <div class="panel-icon">↙</div>
+        <div>
+          <h3>Central de recebimento</h3>
+          <p>Crie um link exclusivo para receber sua transmissão.</p>
+        </div>
+      </div>
 
-<div class="actions">
-<button id="connect">Conectar à sala</button>
-<button id="disconnect" class="secondary" disabled>Desconectar</button>
-</div>
-<p id="status" class="status">Desconectado.</p>
-</section>
+      <button id="createLink" class="primary">
+        <span>＋</span> Gerar link de transmissão
+      </button>
 
-<section id="senderPanel" class="panel hidden">
-<h2>Enviar tela</h2>
-<p class="hint">Escolha Tela inteira e compartilhe o áudio do sistema, se disponível.</p>
-<div class="actions">
-<button id="start" disabled>Iniciar transmissão</button>
-<button id="stop" class="secondary" disabled>Parar</button>
-</div>
-</section>
+      <div id="linkArea" class="link-area hidden">
+        <label>LINK EXCLUSIVO DA SESSÃO</label>
+        <div class="link-row">
+          <input id="shareLink" readonly>
+          <button id="copyLink" class="secondary">COPIAR</button>
+        </div>
+        <p>Envie este link ao computador que compartilhará a tela.</p>
+      </div>
 
-<section id="viewerPanel" class="panel hidden">
-<h2>Receber transmissão</h2>
-<video id="remoteVideo" autoplay playsinline controls></video>
-<button id="fullscreen" class="secondary" disabled>Tela cheia</button>
-</section>
+      <div class="connection">
+        <span class="pulse"></span>
+        <span id="status">Aguardando criação da sessão...</span>
+      </div>
 
-<footer>Transmissão de tela e áudio usando WebRTC.</footer>
-</main>
-<script src="/app.js"></script>
+      <div class="screen">
+        <div class="screen-top">
+          <span>VISUALIZAÇÃO REMOTA</span>
+          <span class="live">● LIVE</span>
+        </div>
+        <video id="remoteVideo" autoplay playsinline controls></video>
+        <div class="screen-placeholder">
+          <div class="screen-symbol">▣</div>
+          <strong>Aguardando transmissão</strong>
+          <p>A tela do outro computador aparecerá aqui.</p>
+        </div>
+      </div>
+
+      <button id="fullscreen" class="secondary full" disabled>
+        ⛶ Tela cheia
+      </button>
+    </section>
+
+    <section class="panel hidden" id="senderPanel">
+      <div class="panel-heading">
+        <div class="panel-icon">↗</div>
+        <div>
+          <h3>Compartilhar computador</h3>
+          <p>Conecte-se à sessão e envie sua tela.</p>
+        </div>
+      </div>
+      <button id="start" class="primary">▣ Compartilhar tela</button>
+      <button id="stop" class="secondary full" disabled>Parar transmissão</button>
+      <div class="connection">
+        <span class="pulse"></span>
+        <span id="senderStatus">Pronto para conectar.</span>
+      </div>
+    </section>
+
+    <footer>
+      <div>ZH SISTEMAS © 2026</div>
+      <div>PC SCREEN RELAY <span>•</span> CONEXÃO REMOTA</div>
+    </footer>
+  </main>
+
+  <script src="/app.js"></script>
 </body>
 </html>
