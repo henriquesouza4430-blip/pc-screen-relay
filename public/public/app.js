@@ -1,199 +1,261 @@
-const $ = id => document.getElementById(id);
 
-const roleEl = $("role");
-const roomEl = $("room");
-const statusEl = $("status");
+const $ = (id) => document.getElementById(id);
+
+const params = new URLSearchParams(window.location.search);
+const roomFromUrl = params.get("room");
+const roleFromUrl = params.get("role");
+
+const isSender = roleFromUrl === "sender" && !!roomFromUrl;
+
+const receiverPanel = $("receiverPanel");
+const senderPanel = $("senderPanel");
 const remoteVideo = $("remoteVideo");
 
-let ws = null;
-let pc = null;
+let room = null;
+let role = null;
+let socket = null;
+let peer = null;
 let localStream = null;
+let remoteDescriptionReady = false;
+let pendingCandidates = [];
 let connected = false;
-let peerPresent = false;
 
-const setStatus = text => statusEl.textContent = text;
-
-function showRole() {
-  $("senderPanel").classList.toggle("hidden", roleEl.value !== "sender");
-  $("viewerPanel").classList.toggle("hidden", roleEl.value !== "viewer");
-}
-
-roleEl.addEventListener("change", showRole);
-showRole();
-
-$("random").onclick = () => {
-  roomEl.value = "LIVE" + Math.random().toString(36).slice(2, 7).toUpperCase();
+const rtcConfig = {
+  iceServers: [
+    { urls: "stun:stun.l.google.com:19302" }
+  ]
 };
 
-function send(data) {
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify(data));
-  }
+function setStatus(message) {
+  const status = $("status");
+  if (status) status.textContent = message;
 }
 
-function iceConfig() {
-  const servers = [
-    { urls: "stun:stun.l.google.com:19302" }
-  ];
-
-  const url = $("turnUrl").value.trim();
-
-  if (url) {
-    servers.push({
-      urls: url,
-      username: $("turnUser").value.trim(),
-      credential: $("turnPass").value
-    });
-  }
-
-  return { iceServers: servers };
+function setSenderStatus(message) {
+  const status = $("senderStatus");
+  if (status) status.textContent = message;
 }
 
-function addLocalTracks() {
-  if (!pc || !localStream) return;
+function makeRoomCode() {
+  return crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+}
 
-  const existing = new Set(
-    pc.getSenders().map(s => s.track).filter(Boolean)
-  );
+function connectSocket() {
+  return new Promise((resolve, reject) => {
+    const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+    socket = new WebSocket(`${protocol}//${location.host}/signal`);
 
-  localStream.getTracks().forEach(track => {
-    if (!existing.has(track)) {
-      pc.addTrack(track, localStream);
-    }
+    socket.onopen = () => {
+      socket.send(JSON.stringify({
+        type: "join",
+        room,
+        role
+      }));
+      resolve();
+    };
+
+    socket.onerror = () => {
+      reject(new Error("Não foi possível conectar ao servidor."));
+    };
+
+    socket.onmessage = async (event) => {
+      let msg;
+
+      try {
+        msg = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+
+      await handleSignal(msg);
+    };
+
+    socket.onclose = () => {
+      connected = false;
+
+      if (isSender) {
+        setSenderStatus("Conexão com o servidor encerrada.");
+      } else {
+        setStatus("Conexão com o servidor encerrada.");
+      }
+    };
   });
 }
 
-function makePeer() {
-  if (pc) pc.close();
+function sendSignal(data) {
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(data));
+  }
+}
 
-  pc = new RTCPeerConnection(iceConfig());
+function createPeer() {
+  if (peer) return peer;
 
-  pc.onicecandidate = event => {
+  peer = new RTCPeerConnection(rtcConfig);
+
+  peer.onicecandidate = (event) => {
     if (event.candidate) {
-      send({
+      sendSignal({
         type: "candidate",
         candidate: event.candidate
       });
     }
   };
 
-  pc.onconnectionstatechange = () => {
-    setStatus("Conexão: " + pc.connectionState);
-  };
-
-  pc.ontrack = event => {
+  peer.ontrack = (event) => {
     remoteVideo.srcObject = event.streams[0];
     $("fullscreen").disabled = false;
-    remoteVideo.play().catch(() => {});
+    setStatus("Transmissão recebida com sucesso!");
   };
 
-  pc.onnegotiationneeded = async () => {
-    try {
-      await pc.setLocalDescription();
-      send({
-        type: "offer",
-        sdp: pc.localDescription
-      });
-    } catch (error) {
-      setStatus("Erro: " + error.message);
+  peer.onconnectionstatechange = () => {
+    const state = peer.connectionState;
+
+    if (state === "connected") {
+      setStatus("Computador conectado e transmitindo.");
+      setSenderStatus("Transmissão conectada!");
+    } else if (state === "connecting") {
+      setStatus("Estabelecendo conexão...");
+      setSenderStatus("Conectando ao receptor...");
+    } else if (state === "disconnected") {
+      setStatus("Conexão interrompida. Tentando recuperar...");
+    } else if (state === "failed") {
+      setStatus("Falha na conexão. Pode ser necessário configurar TURN.");
+      setSenderStatus("Falha na conexão. Verifique a rede ou TURN.");
     }
   };
 
-  return pc;
+  return peer;
 }
 
-$("connect").onclick = () => {
-  const room = roomEl.value.trim().replace(/[^A-Za-z0-9]/g, "").slice(0, 12);
+async function addPendingCandidates() {
+  if (!peer || !peer.remoteDescription) return;
 
-  if (room.length < 4) {
-    return setStatus("Digite um código com pelo menos 4 caracteres.");
+  const candidates = pendingCandidates;
+  pendingCandidates = [];
+
+  for (const candidate of candidates) {
+    try {
+      await peer.addIceCandidate(candidate);
+    } catch (error) {
+      console.error("Erro ao adicionar candidato ICE:", error);
+    }
+  }
+}
+
+async function handleSignal(msg) {
+  if (msg.type === "error") {
+    const message = msg.message || "Erro na conexão.";
+
+    if (isSender) setSenderStatus(message);
+    else setStatus(message);
+
+    return;
   }
 
-  roomEl.value = room;
+  if (msg.type === "joined") {
+    connected = true;
 
-  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-
-  ws = new WebSocket(
-    `${scheme}//${location.host}/signal`
-  );
-
-  ws.onopen = () => {
-    send({
-      type: "join",
-      room,
-      role: roleEl.value
-    });
-  };
-
-  ws.onmessage = async event => {
-    const msg = JSON.parse(event.data);
-
-    if (msg.type === "error") {
-      return setStatus(msg.message);
+    if (isSender) {
+      setSenderStatus("Aguardando o receptor...");
+    } else {
+      setStatus("Link criado. Aguardando o outro computador...");
     }
 
-    if (msg.type === "joined") {
-      connected = true;
-      peerPresent = msg.count > 1;
+    return;
+  }
 
-      $("connect").disabled = true;
-      $("disconnect").disabled = false;
-      $("start").disabled = roleEl.value !== "sender";
-
-      setStatus("Conectado à sala " + room);
-      makePeer();
+  if (msg.type === "peer-joined") {
+    if (msg.role === "sender" && !isSender) {
+      setStatus("Computador transmissor conectado. Aguardando compartilhamento...");
     }
 
-    if (msg.type === "peer-joined") {
-      peerPresent = true;
-      setStatus("Outro computador conectado.");
-
-      if (roleEl.value === "sender" && localStream) {
-        addLocalTracks();
-      }
+    if (msg.role === "viewer" && isSender) {
+      setSenderStatus("Receptor conectado. Já pode compartilhar a tela.");
     }
 
-    if (msg.type === "offer") {
-      if (!pc) makePeer();
+    return;
+  }
 
-      await pc.setRemoteDescription(msg.sdp);
+  if (msg.type === "offer" && !isSender) {
+    try {
+      const connection = createPeer();
 
-      const answer = await pc.createAnswer();
+      await connection.setRemoteDescription(
+        new RTCSessionDescription(msg.offer)
+      );
 
-      await pc.setLocalDescription(answer);
+      remoteDescriptionReady = true;
+      await addPendingCandidates();
 
-      send({
+      const answer = await connection.createAnswer();
+      await connection.setLocalDescription(answer);
+
+      sendSignal({
         type: "answer",
-        sdp: pc.localDescription
+        answer: connection.localDescription
       });
+
+      setStatus("Recebendo transmissão...");
+    } catch (error) {
+      console.error(error);
+      setStatus("Erro ao receber a transmissão.");
     }
 
-    if (msg.type === "answer" && pc) {
-      await pc.setRemoteDescription(msg.sdp);
+    return;
+  }
+
+  if (msg.type === "answer" && isSender) {
+    try {
+      await peer.setRemoteDescription(
+        new RTCSessionDescription(msg.answer)
+      );
+
+      remoteDescriptionReady = true;
+      await addPendingCandidates();
+
+      setSenderStatus("Resposta recebida. Conectando...");
+    } catch (error) {
+      console.error(error);
+      setSenderStatus("Erro ao estabelecer conexão.");
     }
 
-    if (msg.type === "candidate" && pc) {
-      try {
-        await pc.addIceCandidate(msg.candidate);
-      } catch (error) {
-        console.warn(error);
-      }
+    return;
+  }
+
+  if (msg.type === "candidate") {
+    if (!peer || !peer.remoteDescription) {
+      pendingCandidates.push(msg.candidate);
+      return;
     }
 
-    if (msg.type === "peer-left") {
-      peerPresent = false;
-      setStatus("O outro computador saiu.");
+    try {
+      await peer.addIceCandidate(
+        new RTCIceCandidate(msg.candidate)
+      );
+    } catch (error) {
+      console.error("Erro ICE:", error);
     }
-  };
 
-  ws.onerror = () => {
-    setStatus("Erro ao conectar ao servidor.");
-  };
-};
+    return;
+  }
 
-$("start").onclick = async () => {
+  if (msg.type === "hangup") {
+    setStatus("O transmissor encerrou o compartilhamento.");
+  }
+
+  if (msg.type === "peer-left") {
+    if (isSender) {
+      setSenderStatus("O receptor saiu da sessão.");
+    } else {
+      setStatus("O computador transmissor desconectou.");
+    }
+  }
+}
+
+async function startSharing() {
   try {
-    if (!pc) makePeer();
+    setSenderStatus("Solicitando permissão para compartilhar...");
 
     localStream = await navigator.mediaDevices.getDisplayMedia({
       video: {
@@ -204,69 +266,128 @@ $("start").onclick = async () => {
       audio: true
     });
 
-    localStream.getTracks().forEach(track => {
-      if (track.kind === "video") {
-        track.onended = stopShare;
-      }
+    const connection = createPeer();
+
+    localStream.getTracks().forEach((track) => {
+      connection.addTrack(track, localStream);
     });
 
-    if (peerPresent) addLocalTracks();
+    const offer = await connection.createOffer();
+    await connection.setLocalDescription(offer);
+
+    sendSignal({
+      type: "offer",
+      offer: connection.localDescription
+    });
 
     $("start").disabled = true;
     $("stop").disabled = false;
 
-    setStatus("Transmissão iniciada.");
+    setSenderStatus("Tela compartilhada. Aguardando conexão...");
+
+    localStream.getVideoTracks()[0].addEventListener("ended", stopSharing);
+
   } catch (error) {
-    setStatus("Erro ao capturar tela: " + error.message);
+    console.error(error);
+    setSenderStatus("Compartilhamento cancelado ou não permitido.");
   }
-};
-
-function stopShare() {
-  if (localStream) {
-    localStream.getTracks().forEach(track => track.stop());
-  }
-
-  localStream = null;
-
-  if (pc) {
-    pc.getSenders().forEach(sender => {
-      if (sender.track) pc.removeTrack(sender);
-    });
-  }
-
-  $("start").disabled = !connected;
-  $("stop").disabled = true;
-
-  send({ type: "hangup" });
-
-  setStatus("Transmissão parada.");
 }
 
-$("stop").onclick = stopShare;
+function stopSharing() {
+  if (localStream) {
+    localStream.getTracks().forEach((track) => track.stop());
+    localStream = null;
+  }
 
-$("disconnect").onclick = () => {
-  stopShare();
+  if (peer) {
+    peer.close();
+    peer = null;
+  }
 
-  if (ws) ws.close();
-  if (pc) pc.close();
+  remoteDescriptionReady = false;
+  pendingCandidates = [];
 
-  pc = null;
-  connected = false;
-  peerPresent = false;
+  sendSignal({ type: "hangup" });
 
-  $("connect").disabled = false;
-  $("disconnect").disabled = true;
-  $("start").disabled = true;
+  $("start").disabled = false;
   $("stop").disabled = true;
 
-  remoteVideo.srcObject = null;
-  $("fullscreen").disabled = true;
+  setSenderStatus("Transmissão encerrada. Pode compartilhar novamente.");
+}
 
-  setStatus("Desconectado.");
-};
+async function createReceiverLink() {
+  try {
+    $("createLink").disabled = true;
+    setStatus("Criando sessão...");
 
-$("fullscreen").onclick = () => {
-  if (remoteVideo.requestFullscreen) {
-    remoteVideo.requestFullscreen();
+    room = makeRoomCode();
+    role = "viewer";
+
+    await connectSocket();
+
+    const link = `${location.origin}/?room=${room}&role=sender`;
+
+    $("shareLink").value = link;
+    $("linkArea").classList.remove("hidden");
+
+    setStatus("Link criado! Aguardando o computador transmissor...");
+
+  } catch (error) {
+    console.error(error);
+    setStatus(error.message);
+    $("createLink").disabled = false;
   }
-};
+}
+
+async function copyLink() {
+  const link = $("shareLink").value;
+
+  try {
+    await navigator.clipboard.writeText(link);
+    $("copyLink").textContent = "COPIADO!";
+  } catch {
+    $("shareLink").select();
+    document.execCommand("copy");
+    $("copyLink").textContent = "COPIADO!";
+  }
+}
+
+async function startSender() {
+  try {
+    room = roomFromUrl;
+    role = "sender";
+
+    await connectSocket();
+
+    setSenderStatus("Conectado ao servidor. Aguardando receptor...");
+  } catch (error) {
+    console.error(error);
+    setSenderStatus(error.message);
+  }
+}
+
+function setupPage() {
+  if (isSender) {
+    receiverPanel.classList.add("hidden");
+    senderPanel.classList.remove("hidden");
+
+    $("start").addEventListener("click", startSharing);
+    $("stop").addEventListener("click", stopSharing);
+
+    startSender();
+  } else {
+    senderPanel.classList.add("hidden");
+    receiverPanel.classList.remove("hidden");
+
+    $("createLink").addEventListener("click", createReceiverLink);
+    $("copyLink").addEventListener("click", copyLink);
+  }
+
+  $("fullscreen").addEventListener("click", () => {
+    if (remoteVideo.requestFullscreen) {
+      remoteVideo.requestFullscreen();
+    }
+  });
+}
+
+setupPage();
