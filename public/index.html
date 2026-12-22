@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PC Screen Relay</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+<header>
+<div class="logo">⇄</div>
+<div>
+<h1>PC Screen Relay</h1>
+<p>Espelhamento de tela entre computadores</p>
+</div>
+</header>
+
+<section class="panel">
+<label for="role">Este computador será</label>
+<select id="role">
+<option value="sender">PC 1 — Enviar minha tela</option>
+<option value="viewer">PC 2 — Receber a tela</option>
+</select>
+
+<label for="room">Código da sala</label>
+<div class="row">
+<input id="room" maxlength="12" placeholder="Ex.: LIVE2026">
+<button id="random" class="secondary">Gerar</button>
+</div>
+
+<details>
+<summary>Configuração avançada (TURN)</summary>
+<p class="hint">Configure um servidor TURN para conexões entre redes diferentes.</p>
+<label for="turnUrl">TURN URL</label>
+<input id="turnUrl" placeholder="turn:seu-servidor:3478">
+<label for="turnUser">Usuário TURN</label>
+<input id="turnUser">
+<label for="turnPass">Senha TURN</label>
+<input id="turnPass" type="password">
+</details>
+
+<div class="actions">
+<button id="connect">Conectar à sala</button>
+<button id="disconnect" class="secondary" disabled>Desconectar</button>
+</div>
+<p id="status" class="status">Desconectado.</p>
+</section>
+
+<section id="senderPanel" class="panel hidden">
+<h2>Enviar tela</h2>
+<p class="hint">Escolha Tela inteira e compartilhe o áudio do sistema, se disponível.</p>
+<div class="actions">
+<button id="start" disabled>Iniciar transmissão</button>
+<button id="stop" class="secondary" disabled>Parar</button>
+</div>
+</section>
+
+<section id="viewerPanel" class="panel hidden">
+<h2>Receber transmissão</h2>
+<video id="remoteVideo" autoplay playsinline controls></video>
+<button id="fullscreen" class="secondary" disabled>Tela cheia</button>
+</section>
+
+<footer>Transmissão de tela e áudio usando WebRTC.</footer>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>
