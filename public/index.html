@@ -12,6 +12,7 @@
   <div class="background-glow"></div>
 
   <main class="app">
+
     <header class="topbar">
       <div class="brand">
         <div class="brand-icon">ZH</div>
@@ -40,7 +41,7 @@
       </div>
 
       <button id="createLink" class="primary">
-        <span>＋</span> Gerar link de transmissão
+        ＋ Gerar link de transmissão
       </button>
 
       <div id="linkArea" class="link-area hidden">
@@ -62,7 +63,9 @@
           <span>VISUALIZAÇÃO REMOTA</span>
           <span class="live">● LIVE</span>
         </div>
+
         <video id="remoteVideo" autoplay playsinline controls></video>
+
         <div class="screen-placeholder">
           <div class="screen-symbol">▣</div>
           <strong>Aguardando transmissão</strong>
@@ -83,8 +86,15 @@
           <p>Conecte-se à sessão e envie sua tela.</p>
         </div>
       </div>
-      <button id="start" class="primary">▣ Compartilhar tela</button>
-      <button id="stop" class="secondary full" disabled>Parar transmissão</button>
+
+      <button id="start" class="primary">
+        ▣ Compartilhar tela
+      </button>
+
+      <button id="stop" class="secondary full" disabled>
+        Parar transmissão
+      </button>
+
       <div class="connection">
         <span class="pulse"></span>
         <span id="senderStatus">Pronto para conectar.</span>
@@ -95,6 +105,7 @@
       <div>ZH SISTEMAS © 2026</div>
       <div>PC SCREEN RELAY <span>•</span> CONEXÃO REMOTA</div>
     </footer>
+
   </main>
 
   <script src="/app.js"></script>
