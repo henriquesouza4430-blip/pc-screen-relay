@@ -1,0 +1,10 @@
+{
+  "name": "pc-screen-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Low-overhead WebRTC screen relay for two PCs on different networks",
+  "main": "server.js",
+  "scripts": {"start": "node server.js"},
+  "engines": {"node": ">=18"},
+  "dependencies": {"ws": "^8.18.0"}
+}
