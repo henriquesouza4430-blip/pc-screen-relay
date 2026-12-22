@@ -1,0 +1,167 @@
+:root {
+  font-family: system-ui, Arial, sans-serif;
+  color: #e8edf5;
+  background: #101722;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 28px 14px;
+}
+
+main {
+  max-width: 760px;
+  margin: auto;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.logo {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #244d7a;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+}
+
+h1 {
+  font-size: 25px;
+  margin: 0;
+}
+
+header p,
+.hint,
+footer {
+  color: #9eacbf;
+}
+
+header p {
+  margin: 3px 0;
+}
+
+.panel {
+  background: #192433;
+  border: 1px solid #2b3b50;
+  border-radius: 16px;
+  padding: 20px;
+  margin: 14px 0;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin: 14px 0 7px;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 12px;
+  border-radius: 9px;
+  border: 1px solid #40536b;
+  background: #0f1824;
+  color: #fff;
+  font: inherit;
+}
+
+.row,
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+.row input {
+  flex: 1;
+}
+
+.actions {
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+
+button {
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 9px;
+  background: #2478d4;
+  color: #fff;
+  font-weight: 700;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: #34465c;
+}
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.status {
+  padding: 10px;
+  background: #101a27;
+  border-radius: 8px;
+  color: #b9d7ff;
+}
+
+.hidden {
+  display: none;
+}
+
+details {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #34465c;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+video {
+  width: 100%;
+  max-height: 70vh;
+  background: #05080d;
+  border-radius: 10px;
+  display: block;
+  margin: 12px 0;
+}
+
+footer {
+  font-size: 12px;
+  text-align: center;
+  margin: 22px 0;
+  line-height: 1.5;
+}
+
+@media(max-width:520px) {
+  body {
+    padding: 16px 10px;
+  }
+
+  .panel {
+    padding: 15px;
+  }
+
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .row button {
+    width: 100%;
+  }
+}
